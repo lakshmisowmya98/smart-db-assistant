@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>NL → SQL Dashboard</title>
+<style>
+  :root { --bg:#0f1117; --panel:#181b24; --line:#2a2f3a; --text:#e6e8ee; --muted:#9aa3b2;
+          --accent:#5b8cff; --warn:#e0a23c; --danger:#e0533c; --ok:#46b377; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.5 system-ui, sans-serif; background:var(--bg); color:var(--text); }
+  header { padding:18px 24px; border-bottom:1px solid var(--line); }
+  header h1 { margin:0; font-size:18px; }
+  header p { margin:4px 0 0; color:var(--muted); font-size:13px; }
+  main { max-width:1000px; margin:0 auto; padding:24px; }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:16px; margin-bottom:18px; }
+  label { display:block; font-size:13px; color:var(--muted); margin-bottom:6px; }
+  input, textarea { width:100%; background:#0c0e14; border:1px solid var(--line); color:var(--text);
+                    border-radius:8px; padding:10px 12px; font:inherit; }
+  textarea { resize:vertical; min-height:64px; }
+  button { background:var(--accent); color:#fff; border:0; border-radius:8px; padding:10px 16px;
+           font:inherit; cursor:pointer; }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  button.ghost { background:transparent; border:1px solid var(--line); color:var(--text); }
+  button.danger { background:var(--danger); }
+  .row { display:flex; gap:10px; align-items:flex-end; }
+  .row > div { flex:1; }
+  .pill { display:inline-block; font-size:12px; padding:2px 8px; border-radius:20px; }
+  .pill.read{background:#1b3a2b;color:var(--ok);} .pill.write{background:#3a331b;color:var(--warn);}
+  .pill.destructive{background:#3a1f1b;color:var(--danger);} .pill.blocked{background:#3a1b1b;color:#ff7a6b;}
+  pre.sql { background:#0c0e14; border:1px solid var(--line); border-radius:8px; padding:12px;
+            overflow-x:auto; font-size:13px; color:#cdd6f4; white-space:pre-wrap; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { border:1px solid var(--line); padding:6px 10px; text-align:left; }
+  th { background:#0c0e14; color:var(--muted); }
+  .muted { color:var(--muted); font-size:13px; }
+  .hidden { display:none; }
+  .tag { font-size:12px; color:var(--muted); }
+  .impact li { margin:2px 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Natural-Language → SQL Dashboard</h1>
+  <p>Connect a database, ask in plain English. Destructive operations require confirmation.</p>
+</header>
+<main>
+
+  <!-- Connect -->
+  <div class="panel">
+    <label>Database connection string (leave blank to use server's TARGET_DB_URL)</label>
+    <div class="row">
+      <div><input id="dburl" placeholder="postgresql+psycopg2://readonly:pass@host:5432/db   or   sqlite:///./example.db" /></div>
+      <button id="connectBtn">Connect</button>
+    </div>
+    <p id="connStatus" class="muted" style="margin-bottom:0;"></p>
+  </div>
+
+  <!-- Query -->
+  <div class="panel" id="queryPanel">
+    <label>Ask a question</label>
+    <textarea id="question" placeholder="e.g. fetch 100 rows from orders, newest first"></textarea>
+    <div style="margin-top:10px;"><button id="askBtn" disabled>Run</button></div>
+  </div>
+
+  <!-- Result -->
+  <div class="panel hidden" id="resultPanel">
+    <div style="margin-bottom:8px;">
+      <span id="tierPill" class="pill"></span>
+      <span class="tag" id="explanation"></span>
+    </div>
+    <pre class="sql" id="sqlOut"></pre>
+
+    <div id="okResult"></div>
+
+    <!-- Confirmation block -->
+    <div id="confirmBlock" class="hidden">
+      <div class="panel" style="border-color:var(--danger);">
+        <strong>⚠ Confirmation required</strong>
+        <ul class="impact" id="impactList"></ul>
+        <div id="phraseWrap" class="hidden" style="margin:10px 0;">
+          <label>Type the table name to confirm: <code id="phraseHint"></code></label>
+          <input id="phraseInput" placeholder="table name" />
+        </div>
+        <div style="display:flex; gap:10px;">
+          <button class="danger" id="confirmBtn">Confirm &amp; Execute</button>
+          <button class="ghost" id="cancelBtn">Cancel</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<script>
+let connectionId = null;
+let pendingToken = null;
+
+const $ = (id) => document.getElementById(id);
+
+async function api(path, body) {
+  const res = await fetch(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.detail || "Request failed");
+  return data;
+}
+
+$("connectBtn").onclick = async () => {
+  $("connStatus").textContent = "Connecting…";
+  try {
+    const data = await api("/connect", { db_url: $("dburl").value || null });
+    connectionId = data.connection_id;
+    $("connStatus").textContent =
+      `Connected (${data.dialect}). Tables: ${data.tables.join(", ") || "none"}`;
+    $("askBtn").disabled = false;
+  } catch (e) {
+    $("connStatus").textContent = "❌ " + e.message;
+  }
+};
+
+$("askBtn").onclick = async () => {
+  if (!connectionId) return;
+  $("resultPanel").classList.remove("hidden");
+  $("okResult").innerHTML = "";
+  $("confirmBlock").classList.add("hidden");
+  $("sqlOut").textContent = "…thinking…";
+  $("explanation").textContent = "";
+  $("tierPill").textContent = "";
+  try {
+    const data = await api("/query", { connection_id: connectionId, text: $("question").value });
+    renderQuery(data);
+  } catch (e) {
+    $("sqlOut").textContent = "❌ " + e.message;
+  }
+};
+
+function renderQuery(data) {
+  $("sqlOut").textContent = data.sql;
+  $("explanation").textContent = data.explanation || "";
+  $("tierPill").className = "pill " + data.tier;
+  $("tierPill").textContent = data.statement_type + " · " + data.tier;
+
+  if (data.status === "blocked") {
+    $("okResult").innerHTML = `<p class="muted">🚫 Blocked: ${data.message}</p>`;
+  } else if (data.status === "ok") {
+    $("okResult").innerHTML = renderTable(data.result);
+  } else if (data.status === "confirm") {
+    pendingToken = data.confirmation_token;
+    renderConfirm(data);
+  }
+}
+
+function renderTable(result) {
+  if (!result.rows.length) return `<p class="muted">No rows returned.</p>`;
+  const head = result.columns.map((c) => `<th>${esc(c)}</th>`).join("");
+  const body = result.rows
+    .map((r) => "<tr>" + r.map((v) => `<td>${esc(v)}</td>`).join("") + "</tr>")
+    .join("");
+  return `<p class="muted">${result.row_count} row(s)</p>
+          <div style="overflow-x:auto"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
+}
+
+function renderConfirm(data) {
+  $("confirmBlock").classList.remove("hidden");
+  const imp = data.impact || {};
+  const items = [];
+  if (imp.target_table) items.push(`Target table: <b>${esc(imp.target_table)}</b>`);
+  if (imp.rows_affected != null) {
+    const pct = imp.total_rows ? ` (${((imp.rows_affected / imp.total_rows) * 100).toFixed(1)}% of ${imp.total_rows})` : "";
+    items.push(`Rows affected: <b>${imp.rows_affected}</b>${pct}`);
+  }
+  items.push(`Reversible: <b>${imp.reversible ? "yes" : "NO — no automatic backup"}</b>`);
+  (imp.notes || []).forEach((n) => items.push(esc(n)));
+  $("impactList").innerHTML = items.map((i) => `<li>${i}</li>`).join("");
+
+  if (data.required_phrase) {
+    $("phraseWrap").classList.remove("hidden");
+    $("phraseHint").textContent = data.required_phrase;
+    $("phraseInput").value = "";
+  } else {
+    $("phraseWrap").classList.add("hidden");
+  }
+}
+
+$("confirmBtn").onclick = async () => {
+  try {
+    const data = await api("/execute", {
+      confirmation_token: pendingToken,
+      typed_phrase: $("phraseInput").value || null,
+    });
+    $("confirmBlock").classList.add("hidden");
+    const r = data.result || {};
+    $("okResult").innerHTML = `<p class="muted">✅ Executed. Rows affected: ${r.rows_affected ?? "?"}</p>`;
+  } catch (e) {
+    alert("❌ " + e.message);
+  }
+};
+
+$("cancelBtn").onclick = () => {
+  $("confirmBlock").classList.add("hidden");
+  pendingToken = null;
+};
+
+function esc(v) {
+  if (v === null || v === undefined) return "<span class='muted'>NULL</span>";
+  return String(v).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+}
+</script>
+</body>
+</html>

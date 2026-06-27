@@ -1,0 +1,15 @@
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+sqlalchemy==2.0.36
+sqlglot==26.0.1
+python-dotenv==1.0.1
+pydantic==2.10.4
+
+# Only needed when LLM_PROVIDER=api (the CLI provider needs no Python SDK):
+# anthropic>=0.45.0
+
+# Database drivers — install the one(s) you need:
+psycopg2-binary==2.9.10   # PostgreSQL
+pymysql==1.1.1            # MySQL / MariaDB
+# pyodbc                  # SQL Server (needs system ODBC driver)
+# SQLite needs no driver (built into Python)
