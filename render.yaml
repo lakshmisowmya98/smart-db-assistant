@@ -1,0 +1,23 @@
+# Render.com Blueprint — deploys the dashboard as a free always-on web service.
+# In Render: New + > Blueprint > connect this repo. It reads this file.
+# You'll be asked to paste ANTHROPIC_API_KEY (it is NOT stored in the repo).
+services:
+  - type: web
+    name: smart-db-assistant
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn backend.main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.7
+      - key: LLM_PROVIDER
+        value: api
+      - key: ANTHROPIC_MODEL
+        value: claude-sonnet-4-6   # cheaper than Opus; good SQL quality
+      - key: MAX_ROWS
+        value: "1000"
+      - key: QUERY_TIMEOUT
+        value: "30"
+      - key: ANTHROPIC_API_KEY
+        sync: false                # prompted in the Render UI, kept secret

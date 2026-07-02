@@ -71,6 +71,27 @@ Open http://127.0.0.1:8000
 - Try a guarded one: *"delete orders that are refunded"* → you get an impact
   summary and must confirm before it runs.
 
+## Deploy a public link (Render, free)
+
+A cloud server can't use the local `claude` CLI subscription, so hosted
+deployments use the **API provider**. Set `LLM_PROVIDER=api` and provide an
+`ANTHROPIC_API_KEY`. The included `render.yaml` does this for you:
+
+1. Push this repo to GitHub (done).
+2. Get an API key at https://console.anthropic.com/ → **API Keys**.
+   Set a monthly spend limit under **Billing → Limits** (the endpoint is public).
+3. On https://render.com → **New + → Blueprint** → connect this repo.
+   Render reads `render.yaml`; paste your `ANTHROPIC_API_KEY` when prompted.
+4. Deploy → you get a permanent URL like `https://smart-db-assistant.onrender.com`.
+
+> ⚠️ A public dashboard lets anyone connect a DB and run queries against it, and
+> every question spends your API credit. Never point `TARGET_DB_URL` at a real
+> database on a public deploy, set an Anthropic spend cap, and prefer read-only
+> DB users. Consider adding an access code before sharing widely.
+
+The free Render tier sleeps after inactivity, so the first request after idle
+takes ~50s to wake.
+
 ## Safety model
 
 - **Use a read-only DB user** for read-only dashboards — the strongest control.
