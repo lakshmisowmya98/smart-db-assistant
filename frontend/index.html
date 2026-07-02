@@ -3,100 +3,310 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>NL → SQL Dashboard</title>
+<title>Smart DB Assistant — Ask your database in plain English</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
 <style>
-  :root { --bg:#0f1117; --panel:#181b24; --line:#2a2f3a; --text:#e6e8ee; --muted:#9aa3b2;
-          --accent:#5b8cff; --warn:#e0a23c; --danger:#e0533c; --ok:#46b377; }
+  :root {
+    --bg-0:#0a0b12; --bg-1:#0f111a; --panel:#151826; --panel-2:#1b1f30;
+    --line:#262b3d; --line-soft:#20263a;
+    --text:#eef1f8; --muted:#98a1b8; --faint:#6b7488;
+    --accent:#7c8cff; --accent-2:#a855f7; --accent-glow:rgba(124,140,255,.35);
+    --ok:#34d399; --warn:#fbbf24; --danger:#f87171; --danger-2:#ef4444;
+    --grad:linear-gradient(135deg,#7c8cff 0%,#a855f7 100%);
+    --radius:16px; --shadow:0 10px 40px -12px rgba(0,0,0,.6);
+  }
   * { box-sizing:border-box; }
-  body { margin:0; font:15px/1.5 system-ui, sans-serif; background:var(--bg); color:var(--text); }
-  header { padding:18px 24px; border-bottom:1px solid var(--line); }
-  header h1 { margin:0; font-size:18px; }
-  header p { margin:4px 0 0; color:var(--muted); font-size:13px; }
-  main { max-width:1000px; margin:0 auto; padding:24px; }
-  .panel { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:16px; margin-bottom:18px; }
-  label { display:block; font-size:13px; color:var(--muted); margin-bottom:6px; }
-  input, textarea { width:100%; background:#0c0e14; border:1px solid var(--line); color:var(--text);
-                    border-radius:8px; padding:10px 12px; font:inherit; }
-  textarea { resize:vertical; min-height:64px; }
-  button { background:var(--accent); color:#fff; border:0; border-radius:8px; padding:10px 16px;
-           font:inherit; cursor:pointer; }
-  button:disabled { opacity:.5; cursor:not-allowed; }
-  button.ghost { background:transparent; border:1px solid var(--line); color:var(--text); }
-  button.danger { background:var(--danger); }
-  .row { display:flex; gap:10px; align-items:flex-end; }
-  .row > div { flex:1; }
-  .pill { display:inline-block; font-size:12px; padding:2px 8px; border-radius:20px; }
-  .pill.read{background:#1b3a2b;color:var(--ok);} .pill.write{background:#3a331b;color:var(--warn);}
-  .pill.destructive{background:#3a1f1b;color:var(--danger);} .pill.blocked{background:#3a1b1b;color:#ff7a6b;}
-  pre.sql { background:#0c0e14; border:1px solid var(--line); border-radius:8px; padding:12px;
-            overflow-x:auto; font-size:13px; color:#cdd6f4; white-space:pre-wrap; }
+  html,body { margin:0; height:100%; }
+  body {
+    font-family:'Inter',system-ui,sans-serif; color:var(--text);
+    background:
+      radial-gradient(1200px 600px at 80% -10%, rgba(168,85,247,.18), transparent 60%),
+      radial-gradient(1000px 500px at 0% 0%, rgba(124,140,255,.15), transparent 55%),
+      var(--bg-0);
+    background-attachment:fixed; min-height:100vh; line-height:1.55;
+    -webkit-font-smoothing:antialiased;
+  }
+  a { color:inherit; }
+  .wrap { max-width:1080px; margin:0 auto; padding:0 20px 64px; }
+
+  /* Header */
+  header.top {
+    position:sticky; top:0; z-index:20; backdrop-filter:blur(12px);
+    background:rgba(10,11,18,.72); border-bottom:1px solid var(--line-soft);
+  }
+  .top-inner { max-width:1080px; margin:0 auto; padding:14px 20px;
+    display:flex; align-items:center; gap:14px; }
+  .logo { width:38px; height:38px; border-radius:11px; display:grid; place-items:center;
+    background:var(--grad); box-shadow:0 6px 20px -6px var(--accent-glow); flex:none; }
+  .logo svg { width:21px; height:21px; }
+  .brand h1 { margin:0; font-size:16px; font-weight:700; letter-spacing:-.2px; }
+  .brand p { margin:0; font-size:12px; color:var(--muted); }
+  .spacer { flex:1; }
+  .status {
+    display:inline-flex; align-items:center; gap:8px; font-size:12.5px; font-weight:500;
+    padding:7px 13px; border-radius:999px; border:1px solid var(--line);
+    background:var(--panel); color:var(--muted); white-space:nowrap;
+  }
+  .status .dot { width:8px; height:8px; border-radius:50%; background:var(--faint); }
+  .status.on { color:var(--ok); border-color:rgba(52,211,153,.35); background:rgba(52,211,153,.08); }
+  .status.on .dot { background:var(--ok); box-shadow:0 0 0 3px rgba(52,211,153,.18); }
+
+  /* Hero */
+  .hero { text-align:center; padding:52px 0 28px; }
+  .hero h2 { margin:0 0 10px; font-size:34px; font-weight:800; letter-spacing:-1px;
+    background:linear-gradient(180deg,#fff,#b9c0d6); -webkit-background-clip:text;
+    background-clip:text; color:transparent; }
+  .hero h2 .g { background:var(--grad); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .hero p { margin:0 auto; max-width:560px; color:var(--muted); font-size:15px; }
+
+  /* Cards */
+  .card {
+    background:linear-gradient(180deg,var(--panel),var(--bg-1));
+    border:1px solid var(--line); border-radius:var(--radius);
+    box-shadow:var(--shadow); padding:22px; margin-bottom:20px;
+  }
+  .card-head { display:flex; align-items:center; gap:10px; margin-bottom:14px; }
+  .card-head .num { width:26px; height:26px; border-radius:8px; background:var(--panel-2);
+    border:1px solid var(--line); display:grid; place-items:center; font-size:13px;
+    font-weight:700; color:var(--accent); flex:none; }
+  .card-head h3 { margin:0; font-size:15px; font-weight:600; }
+  .card-head .sub { color:var(--faint); font-size:12.5px; font-weight:400; }
+
+  label { display:block; font-size:12.5px; color:var(--muted); margin-bottom:7px; font-weight:500; }
+  .field { display:flex; gap:10px; }
+  input, textarea {
+    width:100%; background:var(--bg-0); border:1px solid var(--line); color:var(--text);
+    border-radius:11px; padding:12px 14px; font:inherit; font-size:14px; transition:.15s;
+  }
+  input::placeholder, textarea::placeholder { color:var(--faint); }
+  input:focus, textarea:focus { outline:none; border-color:var(--accent);
+    box-shadow:0 0 0 3px var(--accent-glow); }
+  textarea { resize:vertical; min-height:58px; font-size:15px; }
+  code, .mono { font-family:'JetBrains Mono',monospace; }
+
+  /* Buttons */
+  button { font:inherit; font-weight:600; cursor:pointer; border:0; border-radius:11px;
+    padding:12px 20px; transition:.15s; display:inline-flex; align-items:center;
+    justify-content:center; gap:8px; white-space:nowrap; }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  .btn-primary { background:var(--grad); color:#fff; box-shadow:0 8px 24px -8px var(--accent-glow); }
+  .btn-primary:not(:disabled):hover { transform:translateY(-1px); box-shadow:0 12px 28px -8px var(--accent-glow); }
+  .btn-ghost { background:var(--panel-2); color:var(--text); border:1px solid var(--line); }
+  .btn-ghost:hover { border-color:var(--accent); }
+  .btn-danger { background:linear-gradient(135deg,#f87171,#ef4444); color:#fff; }
+  .btn-danger:not(:disabled):hover { transform:translateY(-1px); }
+  .btn-sm { padding:7px 12px; font-size:12.5px; border-radius:9px; }
+
+  /* Connected info */
+  .conn-info { display:none; align-items:center; flex-wrap:wrap; gap:8px; margin-top:14px; }
+  .chip { font-size:12px; padding:5px 11px; border-radius:8px; background:var(--panel-2);
+    border:1px solid var(--line); color:var(--muted); font-family:'JetBrains Mono',monospace; }
+  .chip.tbl { color:#c6cdf5; }
+  .chip.tbl b { color:var(--accent); font-weight:600; }
+
+  /* Example prompts */
+  .examples { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
+  .ex { font-size:12.5px; padding:7px 12px; border-radius:999px; cursor:pointer;
+    background:var(--panel-2); border:1px solid var(--line); color:var(--muted); transition:.15s; }
+  .ex:hover { color:var(--text); border-color:var(--accent); background:rgba(124,140,255,.08); }
+
+  /* Result */
+  #resultCard { display:none; }
+  .res-head { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:14px; }
+  .badge { display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:600;
+    padding:5px 11px; border-radius:999px; text-transform:capitalize; }
+  .badge.read { background:rgba(52,211,153,.12); color:var(--ok); }
+  .badge.write { background:rgba(251,191,36,.12); color:var(--warn); }
+  .badge.destructive { background:rgba(248,113,113,.14); color:var(--danger); }
+  .badge.blocked { background:rgba(248,113,113,.14); color:var(--danger); }
+  .explain { color:var(--muted); font-size:13.5px; }
+
+  .sql-box { position:relative; background:var(--bg-0); border:1px solid var(--line);
+    border-radius:12px; margin-bottom:16px; }
+  .sql-box pre { margin:0; padding:14px 16px; overflow-x:auto; font-family:'JetBrains Mono',monospace;
+    font-size:13px; color:#c8d1f0; white-space:pre-wrap; word-break:break-word; }
+  .copy-btn { position:absolute; top:8px; right:8px; }
+
+  .table-wrap { overflow:auto; border:1px solid var(--line); border-radius:12px; max-height:440px; }
   table { width:100%; border-collapse:collapse; font-size:13px; }
-  th, td { border:1px solid var(--line); padding:6px 10px; text-align:left; }
-  th { background:#0c0e14; color:var(--muted); }
-  .muted { color:var(--muted); font-size:13px; }
-  .hidden { display:none; }
-  .tag { font-size:12px; color:var(--muted); }
-  .impact li { margin:2px 0; }
+  thead th { position:sticky; top:0; background:var(--panel-2); color:var(--muted);
+    text-align:left; padding:10px 14px; font-weight:600; border-bottom:1px solid var(--line);
+    white-space:nowrap; z-index:1; }
+  tbody td { padding:9px 14px; border-bottom:1px solid var(--line-soft);
+    font-family:'JetBrains Mono',monospace; font-size:12.5px; }
+  tbody tr:nth-child(even) { background:rgba(255,255,255,.015); }
+  tbody tr:hover { background:rgba(124,140,255,.06); }
+  .rowcount { color:var(--faint); font-size:12.5px; margin-bottom:8px; }
+  .empty-note { color:var(--muted); font-size:13.5px; padding:8px 2px; }
+
+  /* Spinner */
+  .spinner { width:16px; height:16px; border:2px solid rgba(255,255,255,.35);
+    border-top-color:#fff; border-radius:50%; animation:spin .7s linear infinite; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  .loading { display:flex; align-items:center; gap:10px; color:var(--muted); font-size:14px; padding:6px 0; }
+  .loading .spinner { border-color:rgba(124,140,255,.3); border-top-color:var(--accent); }
+
+  .fade { animation:fade .35s ease; }
+  @keyframes fade { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:none; } }
+
+  /* Modal */
+  .overlay { position:fixed; inset:0; background:rgba(5,6,12,.72); backdrop-filter:blur(4px);
+    display:none; align-items:center; justify-content:center; padding:20px; z-index:50; }
+  .overlay.show { display:flex; animation:fade .2s ease; }
+  .modal { width:100%; max-width:520px; background:linear-gradient(180deg,var(--panel),var(--bg-1));
+    border:1px solid rgba(248,113,113,.4); border-radius:18px; padding:24px;
+    box-shadow:0 24px 70px -20px rgba(0,0,0,.8); }
+  .modal-icon { width:44px; height:44px; border-radius:12px; display:grid; place-items:center;
+    background:rgba(248,113,113,.14); color:var(--danger); margin-bottom:14px; }
+  .modal h3 { margin:0 0 4px; font-size:18px; }
+  .modal .lead { color:var(--muted); font-size:13.5px; margin:0 0 16px; }
+  .impact-list { list-style:none; margin:0 0 16px; padding:14px; background:var(--bg-0);
+    border:1px solid var(--line); border-radius:12px; }
+  .impact-list li { display:flex; gap:9px; align-items:flex-start; font-size:13.5px;
+    padding:5px 0; color:var(--text); }
+  .impact-list li svg { flex:none; margin-top:3px; color:var(--faint); }
+  .impact-list li.warn { color:var(--warn); }
+  .impact-list b { color:#fff; }
+  .modal-actions { display:flex; gap:10px; justify-content:flex-end; margin-top:6px; }
+
+  /* Toast */
+  .toast { position:fixed; bottom:24px; left:50%; transform:translateX(-50%) translateY(20px);
+    background:var(--panel); border:1px solid var(--danger); color:var(--text);
+    padding:13px 18px; border-radius:12px; font-size:13.5px; box-shadow:var(--shadow);
+    opacity:0; pointer-events:none; transition:.3s; z-index:60; max-width:90vw; }
+  .toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
+
+  footer { text-align:center; color:var(--faint); font-size:12.5px; padding:8px 0 0; }
 </style>
 </head>
 <body>
-<header>
-  <h1>Natural-Language → SQL Dashboard</h1>
-  <p>Connect a database, ask in plain English. Destructive operations require confirmation.</p>
-</header>
-<main>
 
-  <!-- Connect -->
-  <div class="panel">
-    <label>Database connection string (leave blank to use server's TARGET_DB_URL)</label>
-    <div class="row">
-      <div><input id="dburl" placeholder="postgresql+psycopg2://readonly:pass@host:5432/db   or   sqlite:///./example.db" /></div>
-      <button id="connectBtn">Connect</button>
+<header class="top">
+  <div class="top-inner">
+    <div class="logo">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.7 4 3 9 3s9-1.3 9-3V5"/><path d="M3 12c0 1.7 4 3 9 3s9-1.3 9-3"/>
+      </svg>
     </div>
-    <p id="connStatus" class="muted" style="margin-bottom:0;"></p>
+    <div class="brand">
+      <h1>Smart DB Assistant</h1>
+      <p>Natural language → SQL, safely</p>
+    </div>
+    <div class="spacer"></div>
+    <span id="status" class="status"><span class="dot"></span>Not connected</span>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <div class="hero">
+    <h2>Ask your database in <span class="g">plain English</span></h2>
+    <p>Connect any SQL database. Type what you want. The assistant writes the query, runs it, and shows the result — with confirmation before anything destructive.</p>
   </div>
 
-  <!-- Query -->
-  <div class="panel" id="queryPanel">
-    <label>Ask a question</label>
-    <textarea id="question" placeholder="e.g. fetch 100 rows from orders, newest first"></textarea>
-    <div style="margin-top:10px;"><button id="askBtn" disabled>Run</button></div>
+  <!-- Connect -->
+  <div class="card">
+    <div class="card-head">
+      <span class="num">1</span>
+      <h3>Connect a database <span class="sub">— Postgres, MySQL, SQLite…</span></h3>
+    </div>
+    <label>Connection string</label>
+    <div class="field">
+      <input id="dburl" placeholder="postgresql://user:pass@host:5432/db   ·   sqlite:///./example.db" />
+      <button id="connectBtn" class="btn-primary">Connect</button>
+    </div>
+    <div id="connInfo" class="conn-info"></div>
+  </div>
+
+  <!-- Ask -->
+  <div class="card">
+    <div class="card-head">
+      <span class="num">2</span>
+      <h3>Ask a question</h3>
+    </div>
+    <textarea id="question" placeholder="e.g. show the top 10 customers by total spend" disabled></textarea>
+    <div class="examples" id="examples"></div>
+    <div style="margin-top:14px;">
+      <button id="askBtn" class="btn-primary" disabled>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        Generate &amp; Run
+      </button>
+    </div>
   </div>
 
   <!-- Result -->
-  <div class="panel hidden" id="resultPanel">
-    <div style="margin-bottom:8px;">
-      <span id="tierPill" class="pill"></span>
-      <span class="tag" id="explanation"></span>
+  <div class="card" id="resultCard">
+    <div class="res-head">
+      <span id="badge" class="badge"></span>
+      <span id="explain" class="explain"></span>
     </div>
-    <pre class="sql" id="sqlOut"></pre>
-
-    <div id="okResult"></div>
-
-    <!-- Confirmation block -->
-    <div id="confirmBlock" class="hidden">
-      <div class="panel" style="border-color:var(--danger);">
-        <strong>⚠ Confirmation required</strong>
-        <ul class="impact" id="impactList"></ul>
-        <div id="phraseWrap" class="hidden" style="margin:10px 0;">
-          <label>Type the table name to confirm: <code id="phraseHint"></code></label>
-          <input id="phraseInput" placeholder="table name" />
-        </div>
-        <div style="display:flex; gap:10px;">
-          <button class="danger" id="confirmBtn">Confirm &amp; Execute</button>
-          <button class="ghost" id="cancelBtn">Cancel</button>
-        </div>
-      </div>
+    <div class="sql-box">
+      <button id="copyBtn" class="btn-ghost btn-sm copy-btn">Copy</button>
+      <pre id="sqlOut" class="mono"></pre>
     </div>
+    <div id="output"></div>
   </div>
 
-</main>
+  <footer>Runs read queries instantly · gates writes &amp; deletes behind confirmation</footer>
+</div>
+
+<!-- Confirmation modal -->
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <div class="modal-icon">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><path d="M12 9v4M12 17h.01"/></svg>
+    </div>
+    <h3>Confirmation required</h3>
+    <p class="lead" id="modalLead">This operation will modify your database. Review the impact before continuing.</p>
+    <ul class="impact-list" id="impactList"></ul>
+    <div id="phraseWrap" style="display:none; margin-bottom:16px;">
+      <label>Type the table name <code id="phraseHint"></code> to confirm</label>
+      <input id="phraseInput" placeholder="table name" />
+    </div>
+    <div class="modal-actions">
+      <button id="cancelBtn" class="btn-ghost">Cancel</button>
+      <button id="confirmBtn" class="btn-danger">Confirm &amp; Execute</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
 
 <script>
 let connectionId = null;
 let pendingToken = null;
 
 const $ = (id) => document.getElementById(id);
+
+const EXAMPLES = [
+  "show 10 rows from the first table",
+  "count rows in every table",
+  "top 5 records ordered by the newest date",
+  "which columns are in each table",
+];
+
+function renderExamples() {
+  $("examples").innerHTML = EXAMPLES.map(
+    (e) => `<span class="ex">${e}</span>`
+  ).join("");
+  document.querySelectorAll(".ex").forEach((el) =>
+    el.addEventListener("click", () => {
+      $("question").value = el.textContent;
+      $("question").focus();
+    })
+  );
+}
+renderExamples();
+
+function toast(msg) {
+  const t = $("toast");
+  t.textContent = "⚠ " + msg;
+  t.classList.add("show");
+  clearTimeout(t._t);
+  t._t = setTimeout(() => t.classList.remove("show"), 4200);
+}
 
 async function api(path, body) {
   const res = await fetch(path, {
@@ -109,104 +319,175 @@ async function api(path, body) {
   return data;
 }
 
+/* ---- Connect ---- */
 $("connectBtn").onclick = async () => {
-  $("connStatus").textContent = "Connecting…";
+  const btn = $("connectBtn");
+  const url = $("dburl").value.trim();
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>';
+  setStatus("connecting", "Connecting…");
   try {
-    const data = await api("/connect", { db_url: $("dburl").value || null });
+    const data = await api("/connect", { db_url: url || null });
     connectionId = data.connection_id;
-    $("connStatus").textContent =
-      `Connected (${data.dialect}). Tables: ${data.tables.join(", ") || "none"}`;
+    setStatus("on", data.dialect);
+    const tables = data.tables.length
+      ? data.tables.map((t) => `<span class="chip tbl"><b>${esc(t)}</b></span>`).join("")
+      : `<span class="chip">no tables found</span>`;
+    $("connInfo").style.display = "flex";
+    $("connInfo").innerHTML =
+      `<span class="chip">${esc(data.dialect)}</span>` +
+      `<span style="color:var(--faint);font-size:12.5px;">${data.tables.length} table(s):</span>` + tables;
+    $("question").disabled = false;
     $("askBtn").disabled = false;
+    $("question").focus();
   } catch (e) {
-    $("connStatus").textContent = "❌ " + e.message;
+    setStatus("", "Not connected");
+    toast(e.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Connect";
   }
 };
 
-$("askBtn").onclick = async () => {
+function setStatus(cls, text) {
+  const s = $("status");
+  s.className = "status" + (cls === "on" ? " on" : "");
+  s.innerHTML = `<span class="dot"></span>${esc(text)}`;
+}
+
+/* ---- Ask ---- */
+$("askBtn").onclick = runQuery;
+$("question").addEventListener("keydown", (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key === "Enter") runQuery();
+});
+
+async function runQuery() {
   if (!connectionId) return;
-  $("resultPanel").classList.remove("hidden");
-  $("okResult").innerHTML = "";
-  $("confirmBlock").classList.add("hidden");
-  $("sqlOut").textContent = "…thinking…";
-  $("explanation").textContent = "";
-  $("tierPill").textContent = "";
+  const q = $("question").value.trim();
+  if (!q) { toast("Type a question first."); return; }
+
+  const btn = $("askBtn");
+  btn.disabled = true;
+  $("resultCard").style.display = "block";
+  $("resultCard").classList.remove("fade"); void $("resultCard").offsetWidth;
+  $("resultCard").classList.add("fade");
+  $("badge").className = "badge";
+  $("badge").textContent = "";
+  $("explain").textContent = "";
+  $("sqlOut").textContent = "";
+  $("output").innerHTML =
+    '<div class="loading"><span class="spinner"></span>Thinking… generating SQL and running it</div>';
+
   try {
-    const data = await api("/query", { connection_id: connectionId, text: $("question").value });
+    const data = await api("/query", { connection_id: connectionId, text: q });
     renderQuery(data);
   } catch (e) {
-    $("sqlOut").textContent = "❌ " + e.message;
+    $("output").innerHTML = "";
+    toast(e.message);
+  } finally {
+    btn.disabled = false;
   }
-};
+}
 
 function renderQuery(data) {
-  $("sqlOut").textContent = data.sql;
-  $("explanation").textContent = data.explanation || "";
-  $("tierPill").className = "pill " + data.tier;
-  $("tierPill").textContent = data.statement_type + " · " + data.tier;
+  $("sqlOut").textContent = data.sql || "";
+  $("explain").textContent = data.explanation || "";
+  $("badge").className = "badge " + data.tier;
+  $("badge").textContent = (data.statement_type || data.tier) + " · " + data.tier;
 
   if (data.status === "blocked") {
-    $("okResult").innerHTML = `<p class="muted">🚫 Blocked: ${data.message}</p>`;
+    $("output").innerHTML = `<div class="empty-note">🚫 Blocked: ${esc(data.message || "operation not permitted")}</div>`;
   } else if (data.status === "ok") {
-    $("okResult").innerHTML = renderTable(data.result);
+    $("output").innerHTML = renderTable(data.result);
   } else if (data.status === "confirm") {
     pendingToken = data.confirmation_token;
-    renderConfirm(data);
+    $("output").innerHTML = `<div class="empty-note">Review the confirmation dialog to proceed.</div>`;
+    openModal(data);
   }
 }
 
 function renderTable(result) {
-  if (!result.rows.length) return `<p class="muted">No rows returned.</p>`;
+  if (!result || !result.rows.length)
+    return `<div class="empty-note">Query ran successfully — 0 rows returned.</div>`;
   const head = result.columns.map((c) => `<th>${esc(c)}</th>`).join("");
   const body = result.rows
     .map((r) => "<tr>" + r.map((v) => `<td>${esc(v)}</td>`).join("") + "</tr>")
     .join("");
-  return `<p class="muted">${result.row_count} row(s)</p>
-          <div style="overflow-x:auto"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
+  return `<div class="rowcount">${result.row_count} row(s)</div>
+    <div class="table-wrap"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
 }
 
-function renderConfirm(data) {
-  $("confirmBlock").classList.remove("hidden");
+/* ---- Confirmation modal ---- */
+function openModal(data) {
   const imp = data.impact || {};
-  const items = [];
-  if (imp.target_table) items.push(`Target table: <b>${esc(imp.target_table)}</b>`);
+  const rows = [];
+  const li = (html, cls = "") =>
+    `<li class="${cls}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="9"/></svg>${html}</li>`;
+  if (imp.target_table) rows.push(li(`Target table: <b>${esc(imp.target_table)}</b>`));
   if (imp.rows_affected != null) {
-    const pct = imp.total_rows ? ` (${((imp.rows_affected / imp.total_rows) * 100).toFixed(1)}% of ${imp.total_rows})` : "";
-    items.push(`Rows affected: <b>${imp.rows_affected}</b>${pct}`);
+    const pct = imp.total_rows ? ` <span style="color:var(--faint)">(${((imp.rows_affected/imp.total_rows)*100).toFixed(1)}% of ${imp.total_rows})</span>` : "";
+    rows.push(li(`Rows affected: <b>${imp.rows_affected}</b>${pct}`));
   }
-  items.push(`Reversible: <b>${imp.reversible ? "yes" : "NO — no automatic backup"}</b>`);
-  (imp.notes || []).forEach((n) => items.push(esc(n)));
-  $("impactList").innerHTML = items.map((i) => `<li>${i}</li>`).join("");
+  rows.push(li(`Reversible: <b>${imp.reversible ? "yes" : "No — no automatic backup"}</b>`, imp.reversible ? "" : "warn"));
+  (imp.notes || []).forEach((n) => rows.push(li(esc(n), "warn")));
+  $("impactList").innerHTML = rows.join("");
+
+  $("modalLead").textContent = `"${data.explanation || data.statement_type}" — review before it runs.`;
 
   if (data.required_phrase) {
-    $("phraseWrap").classList.remove("hidden");
+    $("phraseWrap").style.display = "block";
     $("phraseHint").textContent = data.required_phrase;
     $("phraseInput").value = "";
+    $("phraseInput")._required = data.required_phrase;
   } else {
-    $("phraseWrap").classList.add("hidden");
+    $("phraseWrap").style.display = "none";
+    $("phraseInput")._required = null;
   }
+  $("overlay").classList.add("show");
 }
 
+function closeModal() { $("overlay").classList.remove("show"); }
+
+$("cancelBtn").onclick = () => { closeModal(); pendingToken = null;
+  $("output").innerHTML = `<div class="empty-note">Cancelled — nothing was changed.</div>`; };
+
+$("overlay").addEventListener("click", (e) => { if (e.target === $("overlay")) $("cancelBtn").click(); });
+
 $("confirmBtn").onclick = async () => {
+  const btn = $("confirmBtn");
+  const need = $("phraseInput")._required;
+  if (need && $("phraseInput").value.trim() !== need) {
+    toast(`Type "${need}" exactly to confirm.`); return;
+  }
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>Executing';
   try {
     const data = await api("/execute", {
       confirmation_token: pendingToken,
-      typed_phrase: $("phraseInput").value || null,
+      typed_phrase: $("phraseInput").value.trim() || null,
     });
-    $("confirmBlock").classList.add("hidden");
+    closeModal();
     const r = data.result || {};
-    $("okResult").innerHTML = `<p class="muted">✅ Executed. Rows affected: ${r.rows_affected ?? "?"}</p>`;
+    $("output").innerHTML =
+      `<div class="empty-note" style="color:var(--ok)">✅ Executed successfully — rows affected: <b>${r.rows_affected ?? "?"}</b></div>`;
   } catch (e) {
-    alert("❌ " + e.message);
+    toast(e.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Confirm & Execute";
   }
 };
 
-$("cancelBtn").onclick = () => {
-  $("confirmBlock").classList.add("hidden");
-  pendingToken = null;
+/* ---- Copy SQL ---- */
+$("copyBtn").onclick = () => {
+  navigator.clipboard.writeText($("sqlOut").textContent).then(() => {
+    $("copyBtn").textContent = "Copied ✓";
+    setTimeout(() => ($("copyBtn").textContent = "Copy"), 1500);
+  });
 };
 
 function esc(v) {
-  if (v === null || v === undefined) return "<span class='muted'>NULL</span>";
+  if (v === null || v === undefined) return "<span style='color:var(--faint)'>NULL</span>";
   return String(v).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
 }
 </script>
